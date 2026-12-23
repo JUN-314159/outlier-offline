@@ -102,28 +102,66 @@ function project(x,y,z){
 }
 
 // BACKROOMS MAP
-const walls=[
- {x:0,z:-24,w:48,d:1},
- {x:0,z:24,w:48,d:1},
- {x:-24,z:0,w:1,d:48},
- {x:24,z:0,w:1,d:48},
 
- {x:-15,z:-17,w:1,d:12},
- {x:-15,z:2,w:1,d:15},
- {x:-8,z:-9,w:13,d:1},
- {x:-8,z:1,w:13,d:1},
- {x:-2,z:8,w:1,d:12},
- {x:5,z:-16,w:1,d:13},
- {x:5,z:4,w:1,d:14},
- {x:12,z:-9,w:14,d:1},
- {x:12,z:10,w:14,d:1},
- {x:18,z:-17,w:1,d:12},
- {x:18,z:17,w:1,d:12},
- {x:-20,z:15,w:8,d:1},
- {x:-12,z:19,w:1,d:8},
- {x:0,z:-2,w:1,d:7},
- {x:9,z:17,w:9,d:1},
- {x:-20,z:-4,w:7,d:1}
+const walls=[
+ // OUTER BOUNDARY
+ {x:0,z:-40,w:80,d:1},
+ {x:0,z:40,w:80,d:1},
+ {x:-40,z:0,w:1,d:80},
+ {x:40,z:0,w:1,d:80},
+
+ // NORTH AREA
+ {x:-29,z:-30,w:22,d:1},
+ {x:0,z:-30,w:18,d:1},
+ {x:29,z:-30,w:20,d:1},
+ {x:-18,z:-23,w:1,d:14},
+ {x:12,z:-23,w:1,d:14},
+ {x:25,z:-22,w:1,d:12},
+ {x:-31,z:-17,w:14,d:1},
+ {x:-7,z:-17,w:14,d:1},
+ {x:20,z:-16,w:13,d:1},
+
+ // NORTH CENTRAL
+ {x:-32,z:-9,w:1,d:15},
+ {x:-23,z:-8,w:15,d:1},
+ {x:-12,z:-7,w:1,d:12},
+ {x:0,z:-10,w:19,d:1},
+ {x:10,z:-4,w:1,d:13},
+ {x:27,z:-8,w:1,d:16},
+ {x:32,z:-1,w:15,d:1},
+
+ // CENTRAL MAZE
+ {x:-31,z:5,w:16,d:1},
+ {x:-21,z:12,w:1,d:14},
+ {x:-10,z:7,w:15,d:1},
+ {x:-3,z:14,w:1,d:13},
+ {x:8,z:7,w:1,d:15},
+ {x:18,z:14,w:18,d:1},
+ {x:29,z:9,w:1,d:12},
+
+ // SOUTH AREA
+ {x:-31,z:23,w:15,d:1},
+ {x:-19,z:30,w:1,d:14},
+ {x:-7,z:24,w:17,d:1},
+ {x:3,z:31,w:1,d:17},
+ {x:15,z:24,w:17,d:1},
+ {x:27,z:31,w:1,d:16},
+
+ // EXTRA CORRIDORS
+ {x:-35,z:33,w:9,d:1},
+ {x:-32,z:16,w:1,d:9},
+ {x:-10,z:34,w:1,d:10},
+ {x:10,z:34,w:13,d:1},
+ {x:21,z:34,w:1,d:9},
+ {x:34,z:17,w:1,d:12},
+
+ // SMALL ROOMS
+ {x:-27,z:0,w:9,d:1},
+ {x:-32,z:-3,w:1,d:7},
+ {x:18,z:-25,w:9,d:1},
+ {x:34,z:-24,w:1,d:8},
+ {x:25,z:2,w:10,d:1},
+ {x:14,z:18,w:1,d:7}
 ];
 
 function blocked(x,z,r=.35){
@@ -140,11 +178,14 @@ function moveEntity(entity,dx,dz,r=.35){
 }
 
 function freePosition(){
- for(let i=0;i<100;i++){
-  const x=rand(-21,21),z=rand(-21,21);
-  if(!blocked(x,z,.6)&&Math.hypot(x,z)>5)return{x,z};
+ for(let i=0;i<200;i++){
+  const x=rand(-36,36);
+  const z=rand(-36,36);
+  if(!blocked(x,z,.6)&&Math.hypot(x,z)>5){
+   return{x,z};
+  }
  }
- return{x:10,z:10};
+ return{x:0,z:30};
 }
 
 const npc=[];
@@ -225,8 +266,8 @@ function line(a,b,color,width=1){
 
 // FLUORESCENT LIGHTS
 function drawLights(){
- for(let z=-20;z<=20;z+=8){
-  for(let x=-20;x<=20;x+=8){
+ for(let z=-36;z<=36;z+=8){
+  for(let x=-36;x<=36;x+=8){
    const p=project(x,3.32,z);
    if(p.depth<.5||p.depth>45)continue;
    const w=45*p.s/65;
