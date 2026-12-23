@@ -1,0 +1,305 @@
+
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>OUTLIER OFFLINE</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#101317;color:white;font-family:Arial,sans-serif;overflow:hidden;touch-action:none}
+canvas{display:block;width:100vw;height:100dvh}
+#hud{position:fixed;top:12px;left:14px;right:14px;display:flex;justify-content:space-between;pointer-events:none;font-size:13px;text-shadow:0 2px 4px black}
+#alert{color:#74edb0;font-weight:bold}
+#controls{position:fixed;inset:0;pointer-events:none}
+#stick{position:absolute;bottom:28px;left:25px;width:126px;height:126px;border:2px solid #ffffff70;border-radius:50%;background:#ffffff18;pointer-events:auto;touch-action:none}
+#knob{position:absolute;width:48px;height:48px;left:37px;top:37px;border-radius:50%;background:#ffffff9c;border:2px solid white}
+#run{position:absolute;right:28px;bottom:48px;width:76px;height:76px;border-radius:50%;background:#a34c43d9;border:2px solid white;color:white;font-weight:bold;pointer-events:auto;touch-action:none}
+#hint{position:fixed;bottom:8px;left:50%;transform:translateX(-50%);font-size:11px;color:#ccc;white-space:nowrap;pointer-events:none}
+#start{position:fixed;inset:0;background:#101317eF;display:flex;align-items:center;justify-content:center;text-align:center;padding:25px}
+#start button{background:#b84b40;color:white;border:0;padding:15px 35px;font-size:20px;border-radius:8px}
+#panel{max-width:480px}
+h1{letter-spacing:4px}
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="hud">
+ <div>OUTLIER OFFLINE<br><span id="people">NPC: 30</span></div>
+ <div style="text-align:right">SUSPICION<br><span id="alert">0%</span></div>
+</div>
+<div id="controls">
+ <div id="stick"><div id="knob"></div></div>
+ <button id="run">RUN</button>
+</div>
+<div id="hint">WASD: MOVE　 MOUSE / TOUCH: CAMERA</div>
+<div id="start">
+ <div id="panel">
+  <h1>OUTLIER</h1>
+  <p>OFFLINE PROTOTYPE</p>
+  <p>群衆に紛れ込み、監視AIに見つからないように行動せよ。</p>
+  <p>PC: WASDで移動 / マウスドラッグで視点操作</p>
+  <p>iPad: 左スティックで移動 / 右側スワイプで視点操作</p>
+  <button id="begin">START GAME</button>
+ </div>
+</div>
+<script>
+(()=>{
+const canvas=document.getElementById("game");
+const ctx=canvas.getContext("2d");
+let W,H;
+function resize(){
+ W=canvas.width=innerWidth*devicePixelRatio;
+ H=canvas.height=innerHeight*devicePixelRatio;
+ ctx.setTransform(devicePixelRatio,0,0,devicePixelRatio,0,0);
+ W=innerWidth;H=innerHeight;
+}
+addEventListener("resize",resize);resize();
+
+const player={x:0,z:0,yaw:0};
+let cameraYaw=0;
+let running=false,started=false,caught=false;
+let suspicion=0;
+const keys={};
+const npc=[];
+const rand=(a,b)=>a+Math.random()*(b-a);
+
+for(let i=0;i<30;i++){
+ npc.push({
+  x:rand(-18,18),z:rand(-18,18),
+  yaw:rand(0,Math.PI*2),
+  speed:rand(0.5,1.1),
+  timer:rand(1,5)
+ });
+}
+
+const guard={x:0,z:-17,yaw:0,mode:"patrol",target:null};
+let last=performance.now();
+
+function project(x,y,z){
+ const dx=x-(player.x-Math.sin(cameraYaw)*8);
+ const dz=z-(player.z-Math.cos(cameraYaw)*8);
+ const cy=player.yaw*0+cameraYaw;
+ const forwardX=Math.sin(cy),forwardZ=Math.cos(cy);
+ const rightX=Math.cos(cy),rightZ=-Math.sin(cy);
+ const depth=dx*forwardX+dz*forwardZ;
+ const side=dx*rightX+dz*rightZ;
+ const camY=5.2;
+ const focal=Math.min(W,H)*0.85;
+ const d=Math.max(0.3,depth+0.001);
+ const sy=1.2;
+ return {
+  x:W/2+side*focal/d,
+  y:H*0.43+(camY-y)*focal/d,
+  s:focal/d,
+  depth
+ };
+}
+function polygon(points,color){
+ ctx.fillStyle=color;ctx.beginPath();
+ points.forEach((p,i)=>i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));
+ ctx.closePath();ctx.fill();
+}
+function line(a,b,color,width=1){
+ ctx.strokeStyle=color;ctx.lineWidth=width;
+ ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();
+}
+function box(x,z,size,color){
+ const s=size/2;
+ const pts=[
+  project(x-s,0,z-s),project(x+s,0,z-s),
+  project(x+s,0,z+s),project(x-s,0,z+s)
+ ];
+ polygon(pts,color);
+ const top=pts.map(p=>({x:p.x,y:p.y-p.s*1.7}));
+ polygon(top,"#555c60");
+ for(let i=0;i<4;i++)line(pts[i],top[i],"#252a2d",2);
+}
+function person(x,z,yaw,isPlayer=false,isGuard=false){
+ const p=project(x,0,z);
+ if(p.depth<0.5)return;
+ const s=p.s;
+ const w=Math.max(3,s*0.23);
+ const h=Math.max(8,s*1.0);
+ const suit=isGuard?"#343b42":"#e5e8e5";
+ ctx.fillStyle="rgba(0,0,0,.3)";
+ ctx.beginPath();ctx.ellipse(p.x,p.y,w*1.3,w*.45,0,0,Math.PI*2);ctx.fill();
+ ctx.fillStyle=suit;
+ ctx.fillRect(p.x-w/2,p.y-h*.66,w,h*.62);
+ ctx.fillStyle="#d1d4d0";
+ ctx.beginPath();ctx.arc(p.x,p.y-h*.78,w*.48,0,Math.PI*2);ctx.fill();
+ ctx.fillStyle=isGuard?"#d54a3d":"#71858c";
+ ctx.fillRect(p.x-w*.34,p.y-h*.8,w*.68,h*.18);
+ ctx.fillStyle="#343a3e";
+ ctx.fillRect(p.x-w*.48,p.y-h*.06,w*.35,h*.08);
+ ctx.fillRect(p.x+w*.12,p.y-h*.06,w*.35,h*.08);
+ if(isPlayer){
+  ctx.strokeStyle="#8df3c0";ctx.lineWidth=2;
+  ctx.strokeRect(p.x-w*.8,p.y-h*.9,w*1.6,h*1.02);
+ }
+}
+function drawFloor(){
+ ctx.fillStyle="#353b3d";ctx.fillRect(0,0,W,H);
+ // perspective floor grid
+ for(let i=-40;i<=40;i+=2){
+  let a=project(i,0,-40),b=project(i,0,40);
+  line(a,b,"#454d4d",0.7);
+  a=project(-40,0,i);b=project(40,0,i);
+  line(a,b,"#454d4d",0.7);
+ }
+ // walls and pillars
+ for(let x=-22;x<=22;x+=11){
+  box(x,-24,1.5,"#555d60");
+  box(x,24,1.5,"#555d60");
+ }
+ for(let z=-20;z<=20;z+=10){
+  box(-24,z,1.5,"#555d60");
+  box(24,z,1.5,"#555d60");
+ }
+ for(let x=-15;x<=15;x+=10){
+  box(x,rand(-9,9),1.3,"#50585b");
+ }
+}
+function draw(){
+ drawFloor();
+ const objects=npc.map(n=>({x:n.x,z:n.z,type:"npc"}));
+ objects.push({x:guard.x,z:guard.z,type:"guard"});
+ objects.push({x:player.x,z:player.z,type:"player"});
+ objects.sort((a,b)=>b.z-a.z);
+ for(const o of objects){
+  if(o.type==="npc")person(o.x,o.z,0);
+  if(o.type==="guard")person(o.x,o.z,0,false,true);
+  if(o.type==="player")person(o.x,o.z,player.yaw,true);
+ }
+ // guard indicator
+ const gp=project(guard.x,2.1,guard.z);
+ if(gp.depth>0){
+  ctx.fillStyle="#ff786b";ctx.font="bold 12px Arial";
+  ctx.fillText("SECURITY",gp.x-25,gp.y-8);
+ }
+}
+function update(dt){
+ if(!started||caught)return;
+ const forward=(keys.w||keys.ArrowUp?1:0)-(keys.s||keys.ArrowDown?1:0)-stickY;
+ const sideways=(keys.d||keys.ArrowRight?1:0)-(keys.a||keys.ArrowLeft?1:0)+stickX;
+ let speed=running?5.4:2.5;
+ let fx=Math.sin(cameraYaw),fz=Math.cos(cameraYaw);
+ let rx=Math.cos(cameraYaw),rz=-Math.sin(cameraYaw);
+ let mx=fx*forward+rx*sideways;
+ let mz=fz*forward+rz*sideways;
+ const len=Math.hypot(mx,mz);
+ if(len>0.01){
+  player.x+=mx/Math.max(1,len)*speed*dt;
+  player.z+=mz/Math.max(1,len)*speed*dt;
+  player.yaw=Math.atan2(mx,mz);
+ }
+ player.x=Math.max(-22,Math.min(22,player.x));
+ player.z=Math.max(-22,Math.min(22,player.z));
+
+ for(const n of npc){
+  n.timer-=dt;
+  if(n.timer<=0){
+   n.yaw+=rand(-2,2);n.timer=rand(2,6);
+  }
+  n.x+=Math.sin(n.yaw)*n.speed*dt;
+  n.z+=Math.cos(n.yaw)*n.speed*dt;
+  if(Math.abs(n.x)>21||Math.abs(n.z)>21)n.yaw+=Math.PI;
+  n.x=Math.max(-21,Math.min(21,n.x));
+  n.z=Math.max(-21,Math.min(21,n.z));
+ }
+ // Security patrol and detection
+ guard.yaw+=Math.sin(performance.now()/1300)*dt*.4;
+ guard.x+=Math.sin(guard.yaw)*.7*dt;
+ guard.z+=Math.cos(guard.yaw)*.7*dt;
+ guard.x=Math.max(-20,Math.min(20,guard.x));
+ guard.z=Math.max(-20,Math.min(20,guard.z));
+
+ let distance=Math.hypot(player.x-guard.x,player.z-guard.z);
+ let nearest=100;
+ for(const n of npc)nearest=Math.min(nearest,Math.hypot(n.x-player.x,n.z-player.z));
+ const exposed=nearest>5;
+ const seen=distance<11&&exposed;
+ if(seen)suspicion+=dt*(running?34:13);
+ else suspicion-=dt*12;
+ suspicion=Math.max(0,Math.min(100,suspicion));
+ if(suspicion>=100){
+  caught=true;
+  document.getElementById("alert").textContent="DETECTED!";
+ }
+ document.getElementById("alert").textContent=
+ caught?"DETECTED!":Math.round(suspicion)+"%";
+}
+function frame(now){
+ const dt=Math.min(.04,(now-last)/1000);last=now;
+ update(dt);draw();requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+// Keyboard controls
+addEventListener("keydown",e=>{keys[e.key.toLowerCase()]=true;
+ if(["ArrowUp","ArrowDown","ArrowLeft","ArrowRight"," "].includes(e.key))e.preventDefault();
+});
+addEventListener("keyup",e=>keys[e.key.toLowerCase()]=false);
+
+// Mouse camera
+let mouseDown=false,lastX=0;
+canvas.addEventListener("pointerdown",e=>{
+ if(e.pointerType==="mouse"){mouseDown=true;lastX=e.clientX;}
+});
+addEventListener("pointerup",()=>mouseDown=false);
+addEventListener("pointermove",e=>{
+ if(mouseDown){cameraYaw+=(e.clientX-lastX)*.008;lastX=e.clientX;}
+});
+
+// Touch camera
+let touchX=null;
+canvas.addEventListener("touchstart",e=>{
+ for(const t of e.changedTouches)if(t.clientX>W*.48)touchX=t.clientX;
+},{passive:false});
+canvas.addEventListener("touchmove",e=>{
+ for(const t of e.changedTouches){
+  if(t.clientX>W*.48&&touchX!==null){
+   cameraYaw+=(t.clientX-touchX)*.009;touchX=t.clientX;
+  }
+ }
+},{passive:false});
+canvas.addEventListener("touchend",()=>touchX=null);
+
+// Virtual joystick
+let stickX=0,stickY=0;
+const stick=document.getElementById("stick");
+const knob=document.getElementById("knob");
+let stickId=null;
+function moveStick(e){
+ const r=stick.getBoundingClientRect();
+ let x=e.clientX-(r.left+r.width/2);
+ let y=e.clientY-(r.top+r.height/2);
+ const max=39,len=Math.hypot(x,y);
+ if(len>max){x=x/len*max;y=y/len*max;}
+ stickX=x/max;stickY=y/max;
+ knob.style.transform=`translate(${x}px,${y}px)`;
+}
+stick.addEventListener("pointerdown",e=>{
+ stickId=e.pointerId;stick.setPointerCapture(e.pointerId);moveStick(e);
+});
+stick.addEventListener("pointermove",e=>{if(e.pointerId===stickId)moveStick(e)});
+function resetStick(){
+ stickId=null;stickX=stickY=0;knob.style.transform="translate(0,0)";
+}
+stick.addEventListener("pointerup",resetStick);
+stick.addEventListener("pointercancel",resetStick);
+
+// Run button
+const run=document.getElementById("run");
+run.addEventListener("pointerdown",e=>{e.preventDefault();running=true});
+run.addEventListener("pointerup",()=>running=false);
+run.addEventListener("pointercancel",()=>running=false);
+run.addEventListener("pointerleave",()=>running=false);
+
+document.getElementById("begin").onclick=()=>{
+ started=true;document.getElementById("start").style.display="none";
+};
+})();
+</script>
+</body>
+</html>
