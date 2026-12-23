@@ -4,29 +4,29 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>OUTLIER OFFLINE 3.0</title>
+<title>OUTLIER OFFLINE 4.0</title>
 <style>
 *{box-sizing:border-box}
-html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#29251b;color:white;font-family:Arial,sans-serif;touch-action:none}
-canvas{display:block;width:100%;height:100%;touch-action:none}
-#hud{position:fixed;top:12px;left:15px;right:15px;display:flex;justify-content:space-between;pointer-events:none;text-shadow:0 2px 5px #000;font-size:14px;z-index:2}
-#alert{color:#82edaa;font-weight:bold}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#8c7947;color:white;font-family:Arial,sans-serif;touch-action:none}
+canvas{width:100%;height:100%;display:block;touch-action:none}
+#hud{position:fixed;top:12px;left:15px;right:15px;display:flex;justify-content:space-between;pointer-events:none;text-shadow:0 2px 5px #000;z-index:2}
 #stick{position:fixed;left:25px;bottom:25px;width:130px;height:130px;border:2px solid #ffffff80;border-radius:50%;background:#ffffff20;z-index:4;touch-action:none}
-#knob{position:absolute;left:39px;top:39px;width:48px;height:48px;border-radius:50%;background:#e5e5e5c9;border:2px solid white}
-#run{position:fixed;right:28px;bottom:45px;width:80px;height:80px;border-radius:50%;background:#a5483e;border:2px solid white;color:white;font-weight:bold;font-size:15px;z-index:4;touch-action:none}
-#hint{position:fixed;bottom:8px;left:50%;transform:translateX(-50%);font-size:11px;color:#eee;text-shadow:0 2px 3px black;white-space:nowrap;pointer-events:none;z-index:2}
+#knob{position:absolute;left:39px;top:39px;width:48px;height:48px;border-radius:50%;background:#e5e5e5d0;border:2px solid white}
+#run{position:fixed;right:28px;bottom:45px;width:85px;height:85px;border-radius:50%;background:#a5483e;border:2px solid white;color:white;font-weight:bold;font-size:16px;z-index:4;touch-action:none}
+#hint{position:fixed;bottom:8px;left:50%;transform:translateX(-50%);font-size:11px;color:white;text-shadow:0 2px 4px black;white-space:nowrap;pointer-events:none}
 #start{position:fixed;inset:0;background:#17150ff2;display:flex;align-items:center;justify-content:center;text-align:center;padding:24px;z-index:10}
-#start button{background:#a94c3e;color:white;border:0;padding:16px 38px;font-size:20px;border-radius:7px}
 #start h1{font-size:38px;letter-spacing:7px}
-#start p{color:#ddd;line-height:1.7}
+#start p{line-height:1.7;color:#ddd}
+#begin{background:#a94c3e;color:white;border:0;padding:16px 42px;font-size:20px;border-radius:7px}
 </style>
 </head>
 <body>
+
 <canvas id="game"></canvas>
 
 <div id="hud">
- <div>OUTLIER OFFLINE 3.0<br><span id="people">NPC: 40</span></div>
- <div style="text-align:right">SUSPICION<br><span id="alert">0%</span></div>
+ <div>OUTLIER OFFLINE 4.0<br><span id="people">NPC: 40</span></div>
+ <div style="text-align:right">SUSPICION<br><span id="alert" style="color:#82edaa">0%</span></div>
 </div>
 
 <div id="stick"><div id="knob"></div></div>
@@ -36,10 +36,10 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
 <div id="start">
  <div>
   <h1>OUTLIER</h1>
-  <p>OFFLINE VERSION 3.0</p>
-  <p>WELCOME TO THE BACKROOMS</p>
-  <p>群衆に紛れ込み、監視役から逃げろ。</p>
-  <p>iPad：左スティックで移動<br>右側スワイプでカメラ操作</p>
+  <p>OFFLINE VERSION 4.0</p>
+  <p>BACKROOMS EVOLUTION</p>
+  <p>40 NPCs. One SECURITY AI.<br>Blend in. Stay unnoticed.</p>
+  <p>左スティック：移動<br>右側スワイプ：カメラ</p>
   <button id="begin">ENTER</button>
  </div>
 </div>
@@ -49,7 +49,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
 const canvas=document.getElementById("game");
 const ctx=canvas.getContext("2d");
 
-let W=0,H=0,DPR=1;
+let W,H,DPR;
 function resize(){
  DPR=Math.min(devicePixelRatio||1,2);
  W=innerWidth;H=innerHeight;
@@ -60,41 +60,54 @@ function resize(){
 addEventListener("resize",resize);
 resize();
 
-const player={x:0,z:0,yaw:0};
-let cameraYaw=0;
-const CAMERA_DISTANCE=6.5;
-const CAMERA_HEIGHT=2.8;
-const FOCAL=Math.min(W,H)*.9;
-
-let started=false;
-let caught=false;
-let suspicion=0;
-let running=false;
-const keys={};
 const rand=(a,b)=>a+Math.random()*(b-a);
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 
-const npc=[];
-for(let i=0;i<40;i++){
- npc.push({
-  x:rand(-17,17),z:rand(-17,17),
-  yaw:rand(0,Math.PI*2),
-  speed:rand(.45,.85),
-  timer:rand(1,5),
-  phase:rand(0,6.28)
- });
+const player={x:0,z:0,yaw:0,phase:0};
+let cameraYaw=0;
+let cameraDistance=4.5;
+let cameraHeight=2.5;
+let started=false,caught=false,running=false;
+let suspicion=0;
+let stickX=0,stickY=0;
+const keys={};
+
+// CAMERA ZOOM
+// Smaller distance = closer camera.
+// Larger focal = stronger zoom.
+const ZOOM=1.13;
+
+function project(x,y,z){
+ const camX=player.x-Math.sin(cameraYaw)*cameraDistance;
+ const camZ=player.z-Math.cos(cameraYaw)*cameraDistance;
+
+ const dx=x-camX;
+ const dz=z-camZ;
+
+ const fx=Math.sin(cameraYaw);
+ const fz=Math.cos(cameraYaw);
+ const rx=Math.cos(cameraYaw);
+ const rz=-Math.sin(cameraYaw);
+
+ const depth=dx*fx+dz*fz;
+ const side=dx*rx+dz*rz;
+ const focal=Math.min(W,H)*ZOOM;
+
+ return {
+  x:W/2+side*focal/Math.max(0.5,depth),
+  y:H*.39+(cameraHeight-y)*focal/Math.max(0.5,depth),
+  s:focal/Math.max(0.5,depth),
+  depth
+ };
 }
 
-const guard={x:0,z:-16,yaw:0,timer:0};
-
-// BACKROOMS WALL LAYOUT
+// BACKROOMS MAP
 const walls=[
- // Outer walls
  {x:0,z:-24,w:48,d:1},
  {x:0,z:24,w:48,d:1},
  {x:-24,z:0,w:1,d:48},
  {x:24,z:0,w:1,d:48},
 
- // Maze partitions
  {x:-15,z:-17,w:1,d:12},
  {x:-15,z:2,w:1,d:15},
  {x:-8,z:-9,w:13,d:1},
@@ -107,33 +120,90 @@ const walls=[
  {x:18,z:-17,w:1,d:12},
  {x:18,z:17,w:1,d:12},
  {x:-20,z:15,w:8,d:1},
- {x:-12,z:19,w:1,d:8}
+ {x:-12,z:19,w:1,d:8},
+ {x:0,z:-2,w:1,d:7},
+ {x:9,z:17,w:9,d:1},
+ {x:-20,z:-4,w:7,d:1}
 ];
 
-function project(x,y,z){
- const camX=player.x-Math.sin(cameraYaw)*CAMERA_DISTANCE;
- const camZ=player.z-Math.cos(cameraYaw)*CAMERA_DISTANCE;
+function blocked(x,z,r=.35){
+ for(const w of walls){
+  if(Math.abs(x-w.x)<w.w/2+r &&
+     Math.abs(z-w.z)<w.d/2+r)return true;
+ }
+ return false;
+}
 
- const dx=x-camX;
- const dz=z-camZ;
+function moveEntity(entity,dx,dz,r=.35){
+ if(!blocked(entity.x+dx,entity.z,r))entity.x+=dx;
+ if(!blocked(entity.x,entity.z+dz,r))entity.z+=dz;
+}
 
- const fx=Math.sin(cameraYaw);
- const fz=Math.cos(cameraYaw);
- const rx=Math.cos(cameraYaw);
- const rz=-Math.sin(cameraYaw);
+function freePosition(){
+ for(let i=0;i<100;i++){
+  const x=rand(-21,21),z=rand(-21,21);
+  if(!blocked(x,z,.6)&&Math.hypot(x,z)>5)return{x,z};
+ }
+ return{x:10,z:10};
+}
 
- const depth=dx*fx+dz*fz;
- const side=dx*rx+dz*rz;
+const npc=[];
+for(let i=0;i<40;i++){
+ const p=freePosition();
+ npc.push({
+  x:p.x,z:p.z,yaw:rand(0,Math.PI*2),
+  speed:rand(.45,.85),timer:rand(1,5),
+  phase:rand(0,6.28),color:i%5
+ });
+}
 
- const focal=Math.min(W,H)*.9;
- const safeDepth=Math.max(.5,depth);
+const guard={x:0,z:-18,yaw:0,timer:0,phase:0};
 
- return {
-  x:W/2+side*focal/safeDepth,
-  y:H*.37+(CAMERA_HEIGHT-y)*focal/safeDepth,
-  s:focal/safeDepth,
-  depth
- };
+const suitColors=["#e5e5d9","#d8d9cc","#e4e1d2","#d3d5c8","#eeeadd"];
+
+// FLOOR
+function drawFloor(){
+ ctx.fillStyle="#9a874e";
+ ctx.fillRect(0,0,W,H);
+
+ for(let i=-48;i<=48;i+=2){
+  line(project(i,.01,-48),project(i,.01,48),"#b09d65",.55);
+  line(project(-48,.01,i),project(48,.01,i),"#b09d65",.55);
+ }
+}
+
+// CEILING
+function drawCeiling(){
+ const a=project(-24,3.4,-24);
+ const b=project(24,3.4,-24);
+ const c=project(24,3.4,24);
+ const d=project(-24,3.4,24);
+ polygon([a,b,c,d],"#b2a36d");
+
+ for(let x=-20;x<=20;x+=8){
+  line(project(x,3.39,-24),project(x,3.39,24),"#9c905f",1);
+ }
+}
+
+// WALLS
+function drawWall(w){
+ const x=w.x,z=w.z;
+ const a=w.w/2,b=w.d/2,h=3.4;
+ const c=[
+  [x-a,z-b],[x+a,z-b],
+  [x+a,z+b],[x-a,z+b]
+ ];
+ const bottom=c.map(v=>project(v[0],0,v[1]));
+ const top=c.map(v=>project(v[0],h,v[1]));
+
+ polygon([bottom[0],bottom[1],top[1],top[0]],"#b6a15e");
+ polygon([bottom[1],bottom[2],top[2],top[1]],"#91814b");
+ polygon([bottom[2],bottom[3],top[3],top[2]],"#a99555");
+ polygon([bottom[3],bottom[0],top[0],top[3]],"#c1ad6d");
+
+ for(let i=0;i<4;i++){
+  line(top[i],bottom[i],"#827346",1);
+ }
 }
 
 function polygon(points,color){
@@ -153,170 +223,164 @@ function line(a,b,color,width=1){
  ctx.stroke();
 }
 
-// BACKROOMS FLOOR
-function drawFloor(){
- ctx.fillStyle="#8a7744";
- ctx.fillRect(0,0,W,H);
-
- // Carpet grid
- for(let i=-50;i<=50;i+=2){
-  line(project(i,0,-45),project(i,0,45),"#9c8850",.65);
-  line(project(-45,0,i),project(45,0,i),"#9c8850",.65);
- }
-}
-
-// Yellow wallpaper walls
-function drawWall(w){
- const x=w.x,z=w.z,a=w.w/2,b=w.d/2,h=3.3;
- const corners=[
-  [x-a,z-b],[x+a,z-b],
-  [x+a,z+b],[x-a,z+b]
- ];
- const bottom=corners.map(c=>project(c[0],0,c[1]));
- const top=corners.map(c=>project(c[0],h,c[1]));
-
- polygon([bottom[0],bottom[1],top[1],top[0]],"#b6a15e");
- polygon([bottom[1],bottom[2],top[2],top[1]],"#8f804c");
- polygon([bottom[2],bottom[3],top[3],top[2]],"#a99555");
- polygon([bottom[3],bottom[0],top[0],top[3]],"#c0aa65");
-
- // Wallpaper vertical seams
- for(let i=0;i<corners.length;i++){
-  line(top[i],bottom[i],"#817344",1);
- }
-}
-
+// FLUORESCENT LIGHTS
 function drawLights(){
  for(let z=-20;z<=20;z+=8){
   for(let x=-20;x<=20;x+=8){
-   const p=project(x,3.25,z);
-   if(p.depth<.5)continue;
-   const width=30*p.s/50;
-   const height=7*p.s/50;
-   ctx.fillStyle="#fff2ba";
+   const p=project(x,3.32,z);
+   if(p.depth<.5||p.depth>45)continue;
+   const w=45*p.s/65;
+   const h=9*p.s/65;
+   ctx.fillStyle="#fff4bf";
    ctx.shadowColor="#fff0a3";
-   ctx.shadowBlur=7;
-   ctx.fillRect(p.x-width/2,p.y-height/2,width,height);
+   ctx.shadowBlur=9;
+   ctx.fillRect(p.x-w/2,p.y-h/2,w,h);
    ctx.shadowBlur=0;
   }
  }
 }
 
-function drawMap(){
- drawFloor();
- for(const w of walls)drawWall(w);
- drawLights();
-}
-
-// Character rendering
-function drawPerson(x,z,isPlayer,isGuard,phase){
+// CHARACTER DESIGN
+function drawPerson(x,z,isPlayer,isGuard,phase,color=0){
  const p=project(x,0,z);
- if(p.depth<.5||p.depth>55)return;
+ if(p.depth<1.3||p.depth>50)return;
 
- // Real world dimensions, enlarged
  const s=p.s;
- const width=s*.48;
- const height=s*1.85;
+ const width=s*.40;
+ const height=s*1.72;
  const walk=Math.sin(phase)*width*.12;
  const footY=p.y;
 
  // Shadow
- ctx.fillStyle="#332a1c99";
+ ctx.fillStyle="#3b332599";
  ctx.beginPath();
- ctx.ellipse(p.x,footY,width*.85,width*.24,0,0,Math.PI*2);
+ ctx.ellipse(p.x,footY,width*.8,width*.22,0,0,Math.PI*2);
  ctx.fill();
 
  // Legs
- ctx.strokeStyle="#57564b";
- ctx.lineWidth=Math.max(3,width*.22);
+ ctx.strokeStyle="#57594f";
+ ctx.lineWidth=Math.max(3,width*.19);
+ ctx.lineCap="round";
  ctx.beginPath();
- ctx.moveTo(p.x-width*.17,footY-height*.32);
+ ctx.moveTo(p.x-width*.16,footY-height*.32);
  ctx.lineTo(p.x-width*.2-walk,footY);
- ctx.moveTo(p.x+width*.17,footY-height*.32);
+ ctx.moveTo(p.x+width*.16,footY-height*.32);
  ctx.lineTo(p.x+width*.2+walk,footY);
  ctx.stroke();
 
- // Suit body
- ctx.fillStyle=isGuard?"#393b39":"#e5e5d9";
+ // Boots
+ ctx.strokeStyle="#41423a";
+ ctx.lineWidth=Math.max(4,width*.24);
  ctx.beginPath();
- ctx.moveTo(p.x-width*.36,footY-height*.69);
- ctx.lineTo(p.x+width*.36,footY-height*.69);
- ctx.lineTo(p.x+width*.43,footY-height*.3);
- ctx.lineTo(p.x-width*.43,footY-height*.3);
+ ctx.moveTo(p.x-width*.2-walk,footY);
+ ctx.lineTo(p.x-width*.12-walk,footY);
+ ctx.moveTo(p.x+width*.2+walk,footY);
+ ctx.lineTo(p.x+width*.28+walk,footY);
+ ctx.stroke();
+
+ // Body
+ ctx.fillStyle=isGuard?"#333a35":suitColors[color%5];
+ ctx.beginPath();
+ ctx.moveTo(p.x-width*.35,footY-height*.69);
+ ctx.lineTo(p.x+width*.35,footY-height*.69);
+ ctx.lineTo(p.x+width*.46,footY-height*.3);
+ ctx.lineTo(p.x-width*.46,footY-height*.3);
  ctx.closePath();
  ctx.fill();
 
  // Arms
- ctx.strokeStyle=isGuard?"#292d2d":"#c8c9bd";
+ ctx.strokeStyle=isGuard?"#252e29":"#c9cbbd";
  ctx.lineWidth=Math.max(4,width*.17);
  ctx.beginPath();
- ctx.moveTo(p.x-width*.34,footY-height*.64);
- ctx.lineTo(p.x-width*.56+walk,footY-height*.3);
- ctx.moveTo(p.x+width*.34,footY-height*.64);
- ctx.lineTo(p.x+width*.56-walk,footY-height*.3);
+ ctx.moveTo(p.x-width*.34,footY-height*.63);
+ ctx.lineTo(p.x-width*.52+walk,footY-height*.3);
+ ctx.moveTo(p.x+width*.34,footY-height*.63);
+ ctx.lineTo(p.x+width*.52-walk,footY-height*.3);
  ctx.stroke();
 
  // Head
  ctx.fillStyle="#d6d9d0";
  ctx.beginPath();
- ctx.arc(p.x,footY-height*.81,width*.25,0,Math.PI*2);
+ ctx.arc(p.x,footY-height*.82,width*.25,0,Math.PI*2);
  ctx.fill();
 
  // Visor
- ctx.fillStyle=isGuard?"#b54b3e":"#758b88";
- ctx.fillRect(p.x-width*.23,footY-height*.83,width*.46,height*.085);
+ ctx.fillStyle=isGuard?"#c84d3f":"#718b88";
+ ctx.fillRect(p.x-width*.23,footY-height*.84,width*.46,height*.08);
 
- // Back pack
- ctx.fillStyle=isGuard?"#222927":"#b9c2b4";
- ctx.fillRect(p.x-width*.45,footY-height*.63,width*.15,height*.27);
+ // Backpack
+ ctx.fillStyle=isGuard?"#252d29":"#aeb9ac";
+ ctx.fillRect(p.x-width*.44,footY-height*.62,width*.14,height*.26);
 
  // Player outline
  if(isPlayer){
-  ctx.strokeStyle="#73f2ae";
+  ctx.strokeStyle="#62f2a8";
   ctx.lineWidth=2.5;
-  ctx.strokeRect(p.x-width*.72,footY-height*.91,width*1.44,height*.94);
+  ctx.strokeRect(
+   p.x-width*.72,
+   footY-height*.91,
+   width*1.44,
+   height*.94
+  );
  }
 }
 
 function draw(){
- drawMap();
+ drawFloor();
+ drawCeiling();
 
+ // Far walls first
+ const sortedWalls=[...walls].sort((a,b)=>{
+  const da=Math.hypot(a.x-player.x,a.z-player.z);
+  const db=Math.hypot(b.x-player.x,b.z-player.z);
+  return db-da;
+ });
+ for(const w of sortedWalls)drawWall(w);
+
+ drawLights();
+
+ // NPCs, sorted by distance
  const objects=npc.map(n=>({...n,type:"npc"}));
  objects.push({...guard,type:"guard"});
- objects.push({...player,type:"player",phase:performance.now()/100});
 
- // Back to front drawing
  objects.sort((a,b)=>{
-  const da=(a.x-player.x)*Math.sin(cameraYaw)+(a.z-player.z)*Math.cos(cameraYaw);
-  const db=(b.x-player.x)*Math.sin(cameraYaw)+(b.z-player.z)*Math.cos(cameraYaw);
+  const da=Math.hypot(a.x-player.x,a.z-player.z);
+  const db=Math.hypot(b.x-player.x,b.z-player.z);
   return db-da;
  });
 
  for(const o of objects){
-  if(o.type==="npc")drawPerson(o.x,o.z,false,false,o.phase);
-  if(o.type==="guard")drawPerson(o.x,o.z,false,true,0);
-  if(o.type==="player")drawPerson(o.x,o.z,true,false,o.phase);
+  if(o.type==="npc")
+   drawPerson(o.x,o.z,false,false,o.phase,o.color);
+  else
+   drawPerson(o.x,o.z,false,true,o.phase);
  }
 
+ // Player rendered last to keep visible
+ drawPerson(player.x,player.z,true,false,player.phase);
+
  const gp=project(guard.x,2.5,guard.z);
- if(gp.depth>.5&&gp.depth<45){
-  ctx.fillStyle="#ff6658";
+ if(gp.depth>1&&gp.depth<40){
+  ctx.fillStyle="#ff6253";
   ctx.font="bold 14px Arial";
   ctx.textAlign="center";
   ctx.fillText("SECURITY",gp.x,gp.y);
  }
 }
 
-// Movement
+// MOVEMENT
 function update(dt){
  if(!started||caught)return;
 
- const forward=(keys.w||keys.arrowup?1:0)-
- (keys.s||keys.arrowdown?1:0)-stickY;
- const sideways=(keys.d||keys.arrowright?1:0)-
- (keys.a||keys.arrowleft?1:0)+stickX;
+ const forward=
+  (keys.w||keys.arrowup?1:0)-
+  (keys.s||keys.arrowdown?1:0)-stickY;
 
- const speed=running?4.8:2.3;
+ const sideways=
+  (keys.d||keys.arrowright?1:0)-
+  (keys.a||keys.arrowleft?1:0)+stickX;
+
+ const speed=running?4.2:2.2;
  const fx=Math.sin(cameraYaw),fz=Math.cos(cameraYaw);
  const rx=Math.cos(cameraYaw),rz=-Math.sin(cameraYaw);
 
@@ -325,42 +389,62 @@ function update(dt){
  const len=Math.hypot(mx,mz);
 
  if(len>.01){
-  player.x+=mx/Math.max(1,len)*speed*dt;
-  player.z+=mz/Math.max(1,len)*speed*dt;
+  const dx=mx/Math.max(1,len)*speed*dt;
+  const dz=mz/Math.max(1,len)*speed*dt;
+  moveEntity(player,dx,dz,.38);
   player.yaw=Math.atan2(mx,mz);
+  player.phase+=dt*9;
  }
 
- player.x=Math.max(-22,Math.min(22,player.x));
- player.z=Math.max(-22,Math.min(22,player.z));
-
- // NPC movement
+ // NPC AI
  for(const n of npc){
   n.timer-=dt;
+  n.phase+=dt*4;
+
   if(n.timer<=0){
-   n.yaw+=rand(-1.5,1.5);
+   n.yaw+=rand(-1.4,1.4);
    n.timer=rand(2,5);
   }
 
-  n.phase+=dt*5;
-  n.x+=Math.sin(n.yaw)*n.speed*dt;
-  n.z+=Math.cos(n.yaw)*n.speed*dt;
+  const dx=Math.sin(n.yaw)*n.speed*dt;
+  const dz=Math.cos(n.yaw)*n.speed*dt;
 
-  if(Math.abs(n.x)>20||Math.abs(n.z)>20)n.yaw+=Math.PI;
-  n.x=Math.max(-20,Math.min(20,n.x));
-  n.z=Math.max(-20,Math.min(20,n.z));
+  if(blocked(n.x+dx,n.z,.3)||blocked(n.x,n.z+dz,.3)){
+   n.yaw+=Math.PI+rand(-.6,.6);
+  }else{
+   moveEntity(n,dx,dz,.3);
+  }
+
+  // Avoid other NPCs
+  for(const other of npc){
+   if(other===n)continue;
+   const d=Math.hypot(n.x-other.x,n.z-other.z);
+   if(d<.65&&d>.01){
+    n.x+=(n.x-other.x)/d*.12*dt;
+    n.z+=(n.z-other.z)/d*.12*dt;
+   }
+  }
  }
 
- // Security patrol
+ // SECURITY PATROL
  guard.timer+=dt;
- guard.yaw+=Math.sin(guard.timer*.7)*dt*.4;
- guard.x+=Math.sin(guard.yaw)*.65*dt;
- guard.z+=Math.cos(guard.yaw)*.65*dt;
- guard.x=Math.max(-20,Math.min(20,guard.x));
- guard.z=Math.max(-20,Math.min(20,guard.z));
+ guard.phase+=dt*3;
+ guard.yaw+=Math.sin(guard.timer*.6)*dt*.35;
 
- // Detection
+ const gx=Math.sin(guard.yaw)*.7*dt;
+ const gz=Math.cos(guard.yaw)*.7*dt;
+
+ if(blocked(guard.x+gx,guard.z,.4)||
+    blocked(guard.x,guard.z+gz,.4)){
+  guard.yaw+=Math.PI*.7;
+ }else{
+  moveEntity(guard,gx,gz,.4);
+ }
+
+ // Detection system
  const distance=Math.hypot(player.x-guard.x,player.z-guard.z);
  let nearest=100;
+
  for(const n of npc){
   nearest=Math.min(nearest,Math.hypot(n.x-player.x,n.z-player.z));
  }
@@ -368,10 +452,10 @@ function update(dt){
  const exposed=nearest>4.5;
  const seen=distance<10&&exposed;
 
- if(seen)suspicion+=dt*(running?32:12);
- else suspicion-=dt*10;
+ if(seen)suspicion+=dt*(running?30:12);
+ else suspicion-=dt*9;
 
- suspicion=Math.max(0,Math.min(100,suspicion));
+ suspicion=clamp(suspicion,0,100);
 
  if(suspicion>=100){
   caught=true;
@@ -381,6 +465,7 @@ function update(dt){
  }
 }
 
+// GAME LOOP
 let last=performance.now();
 function frame(now){
  const dt=Math.min(.04,(now-last)/1000);
@@ -391,30 +476,33 @@ function frame(now){
 }
 requestAnimationFrame(frame);
 
-// Keyboard
+// KEYBOARD
 addEventListener("keydown",e=>{
  keys[e.key.toLowerCase()]=true;
- if(["ArrowUp","ArrowDown","ArrowLeft","ArrowRight"," "].includes(e.key))e.preventDefault();
 });
-addEventListener("keyup",e=>keys[e.key.toLowerCase()]=false);
+addEventListener("keyup",e=>{
+ keys[e.key.toLowerCase()]=false;
+});
 
-// Mouse camera
+// MOUSE CAMERA
 let mouseDown=false,lastX=0;
 canvas.addEventListener("pointerdown",e=>{
  if(e.pointerType==="mouse"&&e.clientX>W*.4){
-  mouseDown=true;lastX=e.clientX;
+  mouseDown=true;
+  lastX=e.clientX;
  }
 });
 addEventListener("pointerup",()=>mouseDown=false);
 addEventListener("pointermove",e=>{
  if(mouseDown){
-  cameraYaw+=(e.clientX-lastX)*.008;
+  cameraYaw+=(e.clientX-lastX)*.007;
   lastX=e.clientX;
  }
 });
 
-// iPad camera
+// IPAD CAMERA
 let cameraPointer=null,cameraLastX=0;
+
 canvas.addEventListener("pointerdown",e=>{
  if(e.pointerType==="touch"&&e.clientX>W*.48){
   cameraPointer=e.pointerId;
@@ -422,27 +510,30 @@ canvas.addEventListener("pointerdown",e=>{
   canvas.setPointerCapture(e.pointerId);
  }
 });
+
 canvas.addEventListener("pointermove",e=>{
  if(e.pointerId===cameraPointer){
-  cameraYaw+=(e.clientX-cameraLastX)*.009;
+  cameraYaw+=(e.clientX-cameraLastX)*.008;
   cameraLastX=e.clientX;
  }
 });
+
 canvas.addEventListener("pointerup",e=>{
  if(e.pointerId===cameraPointer)cameraPointer=null;
 });
 canvas.addEventListener("pointercancel",()=>cameraPointer=null);
 
-// Virtual joystick
-let stickX=0,stickY=0,stickId=null;
+// VIRTUAL JOYSTICK
 const stick=document.getElementById("stick");
 const knob=document.getElementById("knob");
+let stickId=null;
 
 function moveStick(e){
  const r=stick.getBoundingClientRect();
  let x=e.clientX-(r.left+r.width/2);
  let y=e.clientY-(r.top+r.height/2);
- const max=40,len=Math.hypot(x,y);
+ const max=40;
+ const len=Math.hypot(x,y);
  if(len>max){x=x/len*max;y=y/len*max;}
  stickX=x/max;
  stickY=y/max;
@@ -457,6 +548,7 @@ stick.addEventListener("pointerdown",e=>{
 stick.addEventListener("pointermove",e=>{
  if(e.pointerId===stickId)moveStick(e);
 });
+
 function resetStick(){
  stickId=null;
  stickX=stickY=0;
@@ -465,7 +557,7 @@ function resetStick(){
 stick.addEventListener("pointerup",resetStick);
 stick.addEventListener("pointercancel",resetStick);
 
-// RUN button
+// RUN
 const run=document.getElementById("run");
 run.addEventListener("pointerdown",e=>{
  e.preventDefault();
@@ -475,10 +567,12 @@ run.addEventListener("pointerup",()=>running=false);
 run.addEventListener("pointercancel",()=>running=false);
 run.addEventListener("pointerleave",()=>running=false);
 
+// START
 document.getElementById("begin").onclick=()=>{
  started=true;
  document.getElementById("start").style.display="none";
 };
+
 })();
 </script>
 </body>
