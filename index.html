@@ -98,14 +98,14 @@ for(let z=-4;z<=4;z+=8){
 }
 
 function project(x,y,z){
- const camX=player.x-Math.sin(cameraYaw)*8;
- const camZ=player.z-Math.cos(cameraYaw)*8;
+ const camX=player.x-Math.sin(cameraYaw)*5.5;
+ const camZ=player.z-Math.cos(cameraYaw)*5.5;
  const dx=x-camX,dz=z-camZ;
  const fx=Math.sin(cameraYaw),fz=Math.cos(cameraYaw);
  const rx=Math.cos(cameraYaw),rz=-Math.sin(cameraYaw);
  const depth=dx*fx+dz*fz;
  const side=dx*rx+dz*rz;
- const focal=Math.min(W,H)*.85;
+ const focal=Math.min(W,H)*1.0;
  const d=Math.max(.3,depth);
  return {
   x:W/2+side*focal/d,
@@ -210,8 +210,8 @@ function drawPerson(x,z,isPlayer,isGuard,phase,color){
  if(p.depth<.5||p.depth>60)return;
 
  const s=p.s;
- const w=Math.max(3,s*.25);
- const h=Math.max(10,s*1.05);
+ const w=Math.max(3,s*.30);
+ const h=Math.max(10,s*1.30);
  const walk=Math.sin(phase)*w*.18;
 
  // Shadow
